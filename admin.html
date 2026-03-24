@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DeliPlan — Admin</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+<div class="layout">
+
+  <!-- ═══ SIDEBAR ═══ -->
+  <aside class="sidebar">
+    <div class="sidebar-logo"><span class="logo-icon">📦</span>DeliPlan</div>
+    <nav class="sidebar-nav" id="sidebar-nav">
+      <a class="active" data-sec="dashboard"><span class="nav-icon">📊</span>Dashboard</a>
+      <a data-sec="drivers"><span class="nav-icon">👤</span>Drivers</a>
+      <a data-sec="boxtypes"><span class="nav-icon">🏷️</span>Box Types</a>
+      <a data-sec="deliveries"><span class="nav-icon">📍</span>Deliveries</a>
+      <a data-sec="assign"><span class="nav-icon">🗺️</span>Assign Routes</a>
+    </nav>
+    <div class="sidebar-footer">
+      <a href="index.html">🚚 View Routes →</a>
+    </div>
+  </aside>
+
+  <!-- ═══ MAIN ═══ -->
+  <main class="main">
+
+    <!-- ── DASHBOARD ── -->
+    <div class="section active" id="sec-dashboard">
+      <div class="section-header">
+        <h2>Dashboard</h2>
+        <button class="btn btn-danger btn-sm" id="btn-clear">🗑 Clear All Data</button>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-value" id="st-drivers">0</div>
+          <div class="stat-label">Drivers</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="st-boxtypes">0</div>
+          <div class="stat-label">Box Types</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="st-deliveries">0</div>
+          <div class="stat-label">Deliveries</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="st-assigned" style="font-size:1.3rem">—</div>
+          <div class="stat-label">Last Assignment</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Quick Start</div>
+        <ol style="padding-left:20px;color:var(--text-muted);font-size:0.875rem;line-height:2.2">
+          <li>Add your <strong style="color:var(--text)">Drivers</strong> (delivery personnel)</li>
+          <li>Define <strong style="color:var(--text)">Box Types</strong> — e.g. Fragile, Heavy, Standard</li>
+          <li>Add <strong style="color:var(--text)">Deliveries</strong> with verified addresses &amp; box types</li>
+          <li>Go to <strong style="color:var(--text)">Assign Routes</strong> and click Run Assignment</li>
+          <li>Open <strong style="color:var(--text)">View Routes</strong> to see the map for each driver</li>
+        </ol>
+      </div>
+    </div>
+
+    <!-- ── DRIVERS ── -->
+    <div class="section" id="sec-drivers">
+      <div class="section-header"><h2>Drivers</h2></div>
+
+      <div class="card">
+        <div class="card-title">Add Driver</div>
+        <div style="display:flex;gap:12px;align-items:flex-end">
+          <div style="flex:1">
+            <input type="text" id="driver-name" placeholder="Driver full name..." maxlength="60" />
+          </div>
+          <button class="btn btn-primary" id="btn-add-driver">Add Driver</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">All Drivers</div>
+        <div id="drivers-list"></div>
+      </div>
+    </div>
+
+    <!-- ── BOX TYPES ── -->
+    <div class="section" id="sec-boxtypes">
+      <div class="section-header"><h2>Box Types</h2></div>
+
+      <div class="card">
+        <div class="card-title">Add Box Type</div>
+        <div style="display:flex;gap:12px;align-items:flex-end">
+          <div style="flex:1">
+            <input type="text" id="bt-label" placeholder="Label (e.g. Fragile, Heavy, Standard)..." maxlength="40" />
+          </div>
+          <div>
+            <label style="display:block;font-size:0.78rem;color:var(--text-muted);margin-bottom:5px">Color</label>
+            <input type="color" id="bt-color" value="#3b82f6"
+              style="width:44px;height:38px;padding:2px;border-radius:6px;border:1px solid var(--border);background:var(--bg);cursor:pointer" />
+          </div>
+          <button class="btn btn-primary" id="btn-add-bt">Add</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">All Box Types</div>
+        <div id="boxtypes-list"></div>
+      </div>
+    </div>
+
+    <!-- ── DELIVERIES ── -->
+    <div class="section" id="sec-deliveries">
+      <div class="section-header"><h2>Deliveries</h2></div>
+
+      <div class="card">
+        <div class="card-title">Add Delivery</div>
+
+        <div class="form-group">
+          <label>Address <span style="color:var(--text-muted);font-size:0.75rem">(type to search, then select from dropdown)</span></label>
+          <div class="address-search-wrap">
+            <input type="text" id="addr-input" placeholder="Start typing an address…" autocomplete="off" />
+            <div class="address-dropdown" id="addr-dropdown" style="display:none"></div>
+          </div>
+          <div id="addr-verified" class="addr-verified" style="display:none">
+            ✓ <span id="addr-verified-text"></span>
+          </div>
+          <input type="hidden" id="addr-lat" />
+          <input type="hidden" id="addr-lng" />
+          <input type="hidden" id="addr-display" />
+        </div>
+
+        <div class="form-row">
+          <div class="form-group" style="margin-bottom:0">
+            <label>Box Type</label>
+            <select id="del-boxtype">
+              <option value="">— Select box type —</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin-bottom:0">
+            <label>Notes <span style="color:var(--text-muted);font-size:0.75rem">(optional)</span></label>
+            <input type="text" id="del-notes" placeholder="e.g. Ring bell, leave at door…" />
+          </div>
+        </div>
+
+        <div style="display:flex;justify-content:flex-end;margin-top:16px">
+          <button class="btn btn-primary" id="btn-add-delivery">Add Delivery</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">All Deliveries (<span id="del-count">0</span>)</div>
+        <div id="deliveries-list"></div>
+      </div>
+    </div>
+
+    <!-- ── ASSIGN ── -->
+    <div class="section" id="sec-assign">
+      <div class="section-header"><h2>Assign Routes</h2></div>
+
+      <div class="card">
+        <div class="card-title">Configuration</div>
+        <div style="display:flex;gap:16px;align-items:flex-end;flex-wrap:wrap">
+          <div style="min-width:240px">
+            <label style="display:block;font-size:0.82rem;color:var(--text-muted);margin-bottom:6px">
+              Max deliveries per driver
+            </label>
+            <input type="number" id="max-per-driver" min="1" max="200" value="10" style="width:100%" />
+          </div>
+          <button class="btn btn-success" id="btn-run" style="padding:10px 28px;font-size:0.95rem">
+            🗺️ Run Assignment
+          </button>
+        </div>
+        <div id="assign-msg" style="margin-top:14px"></div>
+      </div>
+
+      <div id="assign-result"></div>
+    </div>
+
+  </main>
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/algorithm.js"></script>
+<script>
+// ═══════════════════════════════════════════════
+//  NAVIGATION
+// ═══════════════════════════════════════════════
+let currentSection = 'dashboard';
+
+document.getElementById('sidebar-nav').addEventListener('click', e => {
+  const link = e.target.closest('a[data-sec]');
+  if (!link) return;
+  e.preventDefault();
+  const sec = link.dataset.sec;
+  document.querySelectorAll('.sidebar-nav a').forEach(a => a.classList.toggle('active', a === link));
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.getElementById('sec-' + sec).classList.add('active');
+  currentSection = sec;
+  renderSection(sec);
+});
+
+function renderSection(sec) {
+  if (sec === 'dashboard')  renderDashboard();
+  if (sec === 'drivers')    renderDrivers();
+  if (sec === 'boxtypes')   renderBoxTypes();
+  if (sec === 'deliveries') renderDeliveries();
+  if (sec === 'assign')     renderAssign();
+}
+
+// ═══════════════════════════════════════════════
+//  DASHBOARD
+// ═══════════════════════════════════════════════
+function renderDashboard() {
+  document.getElementById('st-drivers').textContent   = DB.drivers.length;
+  document.getElementById('st-boxtypes').textContent  = DB.boxTypes.length;
+  document.getElementById('st-deliveries').textContent= DB.deliveries.length;
+  const a = DB.assignments;
+  if (a) {
+    const total = a.reduce((s,x) => s + x.deliveries.length, 0);
+    const drivers = a.filter(x => x.deliveries.length).length;
+    document.getElementById('st-assigned').textContent = `${total} / ${drivers} drivers`;
+  } else {
+    document.getElementById('st-assigned').textContent = '—';
+  }
+}
+
+document.getElementById('btn-clear').addEventListener('click', () => {
+  if (!confirm('Delete ALL data? This cannot be undone.')) return;
+  DB.clearAll();
+  renderDashboard();
+});
+
+// ═══════════════════════════════════════════════
+//  DRIVERS
+// ═══════════════════════════════════════════════
+function renderDrivers() {
+  const drivers = DB.drivers;
+  const el = document.getElementById('drivers-list');
+  if (!drivers.length) {
+    el.innerHTML = '<div class="empty-state"><div class="empty-icon">👤</div><p>No drivers yet.</p></div>';
+    return;
+  }
+  el.innerHTML = `
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>#</th><th>Name</th><th>Route Color</th><th></th></tr></thead>
+        <tbody>
+          ${drivers.map((d,i) => `
+            <tr>
+              <td style="color:var(--text-muted)">${i+1}</td>
+              <td><strong>${escHtml(d.name)}</strong></td>
+              <td><span class="color-swatch" style="background:${getDriverColor(i)};width:20px;height:20px;border-radius:4px"></span></td>
+              <td style="text-align:right">
+                <button class="btn btn-danger btn-sm" onclick="delDriver('${d.id}')">Remove</button>
+              </td>
+            </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>`;
+}
+
+document.getElementById('btn-add-driver').addEventListener('click', addDriver);
+document.getElementById('driver-name').addEventListener('keydown', e => { if (e.key === 'Enter') addDriver(); });
+
+function addDriver() {
+  const name = document.getElementById('driver-name').value.trim();
+  if (!name) return alert('Please enter a driver name.');
+  const drivers = DB.drivers;
+  if (drivers.some(d => d.name.toLowerCase() === name.toLowerCase()))
+    return alert('A driver with this name already exists.');
+  drivers.push({ id: uid(), name });
+  DB.drivers = drivers;
+  document.getElementById('driver-name').value = '';
+  renderDrivers();
+  renderDashboard();
+}
+
+function delDriver(id) {
+  if (!confirm('Remove this driver?')) return;
+  DB.drivers = DB.drivers.filter(d => d.id !== id);
+  renderDrivers();
+  renderDashboard();
+}
+
+// ═══════════════════════════════════════════════
+//  BOX TYPES
+// ═══════════════════════════════════════════════
+function renderBoxTypes() {
+  const types = DB.boxTypes;
+  const el = document.getElementById('boxtypes-list');
+  if (!types.length) {
+    el.innerHTML = '<div class="empty-state"><div class="empty-icon">🏷️</div><p>No box types yet.</p></div>';
+    return;
+  }
+  el.innerHTML = `
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Label</th><th>Color</th><th></th></tr></thead>
+        <tbody>
+          ${types.map(t => `
+            <tr>
+              <td>
+                <span class="badge" style="background:${t.color}22;color:${t.color};border:1px solid ${t.color}44">
+                  <span class="badge-dot" style="background:${t.color}"></span>${escHtml(t.label)}
+                </span>
+              </td>
+              <td style="color:var(--text-muted);font-size:0.8rem">${t.color}</td>
+              <td style="text-align:right">
+                <button class="btn btn-danger btn-sm" onclick="delBoxType('${t.id}')">Remove</button>
+              </td>
+            </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>`;
+}
+
+document.getElementById('btn-add-bt').addEventListener('click', addBoxType);
+document.getElementById('bt-label').addEventListener('keydown', e => { if (e.key === 'Enter') addBoxType(); });
+
+function addBoxType() {
+  const label = document.getElementById('bt-label').value.trim();
+  const color = document.getElementById('bt-color').value;
+  if (!label) return alert('Please enter a label.');
+  const types = DB.boxTypes;
+  types.push({ id: uid(), label, color });
+  DB.boxTypes = types;
+  document.getElementById('bt-label').value = '';
+  renderBoxTypes();
+  renderDashboard();
+  refreshBoxTypeSelect();
+}
+
+function delBoxType(id) {
+  if (!confirm('Remove this box type?')) return;
+  DB.boxTypes = DB.boxTypes.filter(t => t.id !== id);
+  renderBoxTypes();
+  renderDashboard();
+  refreshBoxTypeSelect();
+}
+
+// ═══════════════════════════════════════════════
+//  DELIVERIES
+// ═══════════════════════════════════════════════
+let addrTimer = null;
+let chosenAddr = null;
+
+function setupAddressSearch() {
+  const input    = document.getElementById('addr-input');
+  const dropdown = document.getElementById('addr-dropdown');
+
+  input.addEventListener('input', () => {
+    clearTimeout(addrTimer);
+    chosenAddr = null;
+    document.getElementById('addr-verified').style.display = 'none';
+    ['addr-lat','addr-lng','addr-display'].forEach(id => document.getElementById(id).value = '');
+
+    const q = input.value.trim();
+    if (q.length < 3) { dropdown.style.display = 'none'; return; }
+
+    dropdown.innerHTML = '<div class="addr-status">🔍 Searching…</div>';
+    dropdown.style.display = 'block';
+
+    addrTimer = setTimeout(() => doSearch(q), 1000);
+  });
+
+  // Close dropdown on outside click
+  document.addEventListener('mousedown', e => {
+    if (!document.querySelector('.address-search-wrap').contains(e.target)) {
+      dropdown.style.display = 'none';
+    }
+  });
+}
+
+async function doSearch(q) {
+  const dropdown = document.getElementById('addr-dropdown');
+  try {
+    const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=json&limit=6&addressdetails=0`;
+    const res  = await fetch(url, { headers: { 'Accept-Language': 'en' } });
+    if (!res.ok) throw new Error('Network error');
+    const data = await res.json();
+
+    if (!data.length) {
+      dropdown.innerHTML = '<div class="addr-status">No results found. Try a different address.</div>';
+      return;
+    }
+
+    dropdown.innerHTML = data.map((r,i) => `
+      <div class="addr-item" data-i="${i}" data-lat="${r.lat}" data-lng="${r.lon}" data-name="${escAttr(r.display_name)}">
+        <div class="addr-main">${escHtml(r.display_name.split(',')[0])}</div>
+        <div class="addr-sub">${escHtml(r.display_name.split(',').slice(1,3).join(',').trim())}</div>
+      </div>`).join('');
+
+    dropdown.querySelectorAll('.addr-item').forEach(item => {
+      item.addEventListener('mousedown', e => {
+        e.preventDefault();
+        selectAddress(item.dataset.lat, item.dataset.lng, item.dataset.name);
+      });
+    });
+
+  } catch(err) {
+    dropdown.innerHTML = '<div class="addr-status">Search failed. Check your internet connection.</div>';
+  }
+}
+
+function selectAddress(lat, lng, name) {
+  document.getElementById('addr-input').value   = name;
+  document.getElementById('addr-lat').value     = lat;
+  document.getElementById('addr-lng').value     = lng;
+  document.getElementById('addr-display').value = name;
+  document.getElementById('addr-verified-text').textContent = name;
+  document.getElementById('addr-verified').style.display = 'flex';
+  document.getElementById('addr-dropdown').style.display  = 'none';
+  chosenAddr = { lat, lng, name };
+}
+
+function refreshBoxTypeSelect() {
+  const sel = document.getElementById('del-boxtype');
+  sel.innerHTML = '<option value="">— Select box type —</option>' +
+    DB.boxTypes.map(t => `<option value="${t.id}">${escHtml(t.label)}</option>`).join('');
+}
+
+function renderDeliveries() {
+  const deliveries = DB.deliveries;
+  const types      = DB.boxTypes;
+  refreshBoxTypeSelect();
+  document.getElementById('del-count').textContent = deliveries.length;
+
+  const el = document.getElementById('deliveries-list');
+  if (!deliveries.length) {
+    el.innerHTML = '<div class="empty-state"><div class="empty-icon">📍</div><p>No deliveries yet.</p></div>';
+    return;
+  }
+
+  el.innerHTML = `
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>#</th><th>Address</th><th>Box Type</th><th>Notes</th><th></th></tr></thead>
+        <tbody>
+          ${deliveries.map((d,i) => {
+            const t = types.find(x => x.id === d.boxTypeId);
+            return `<tr>
+              <td style="color:var(--text-muted)">${i+1}</td>
+              <td style="max-width:260px;font-size:0.82rem;line-height:1.4">${escHtml(d.address)}</td>
+              <td>${t
+                ? `<span class="badge" style="background:${t.color}22;color:${t.color};border:1px solid ${t.color}44">
+                     <span class="badge-dot" style="background:${t.color}"></span>${escHtml(t.label)}
+                   </span>`
+                : '<span style="color:var(--text-muted)">—</span>'}</td>
+              <td style="font-size:0.8rem;color:var(--text-muted)">${d.notes ? escHtml(d.notes) : '—'}</td>
+              <td style="text-align:right">
+                <button class="btn btn-danger btn-sm" onclick="delDelivery('${d.id}')">Remove</button>
+              </td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+    </div>`;
+}
+
+document.getElementById('btn-add-delivery').addEventListener('click', () => {
+  if (!chosenAddr || !document.getElementById('addr-lat').value) {
+    return alert('Please type an address and select it from the dropdown to validate it.');
+  }
+  const boxTypeId = document.getElementById('del-boxtype').value;
+  if (!boxTypeId) return alert('Please select a box type.');
+
+  const deliveries = DB.deliveries;
+  deliveries.push({
+    id: uid(),
+    address:   document.getElementById('addr-display').value,
+    lat:       parseFloat(document.getElementById('addr-lat').value),
+    lng:       parseFloat(document.getElementById('addr-lng').value),
+    boxTypeId,
+    notes:     document.getElementById('del-notes').value.trim(),
+  });
+  DB.deliveries = deliveries;
+
+  // Reset form
+  document.getElementById('addr-input').value   = '';
+  document.getElementById('addr-lat').value     = '';
+  document.getElementById('addr-lng').value     = '';
+  document.getElementById('addr-display').value = '';
+  document.getElementById('addr-verified').style.display = 'none';
+  document.getElementById('del-notes').value    = '';
+  document.getElementById('del-boxtype').value  = '';
+  chosenAddr = null;
+
+  renderDeliveries();
+  renderDashboard();
+});
+
+function delDelivery(id) {
+  if (!confirm('Remove this delivery?')) return;
+  DB.deliveries = DB.deliveries.filter(d => d.id !== id);
+  renderDeliveries();
+  renderDashboard();
+}
+
+// ═══════════════════════════════════════════════
+//  ASSIGN ROUTES
+// ═══════════════════════════════════════════════
+function renderAssign() {
+  document.getElementById('max-per-driver').value = DB.config.maxPerDriver;
+  const a = DB.assignments;
+  if (a) showAssignResult(a);
+  else   document.getElementById('assign-result').innerHTML = '';
+}
+
+document.getElementById('btn-run').addEventListener('click', () => {
+  const drivers  = DB.drivers;
+  const deliveries = DB.deliveries;
+  const max = parseInt(document.getElementById('max-per-driver').value) || 10;
+  const msgEl = document.getElementById('assign-msg');
+
+  if (!drivers.length)    return msgEl.innerHTML = '<div class="alert alert-warning">⚠️ Add at least one driver first.</div>';
+  if (!deliveries.length) return msgEl.innerHTML = '<div class="alert alert-warning">⚠️ Add at least one delivery first.</div>';
+
+  const capacity = drivers.length * max;
+  if (deliveries.length > capacity) {
+    msgEl.innerHTML = `<div class="alert alert-warning">
+      ⚠️ You have <strong>${deliveries.length}</strong> deliveries but max capacity is
+      <strong>${capacity}</strong> (${drivers.length} drivers × ${max}).
+      Some deliveries may not be assigned — reduce max or add more drivers.
+    </div>`;
+  } else {
+    msgEl.innerHTML = '';
+  }
+
+  DB.config = { ...DB.config, maxPerDriver: max };
+
+  const btn = document.getElementById('btn-run');
+  btn.disabled = true;
+  btn.textContent = 'Running…';
+
+  // Defer to let the DOM update
+  setTimeout(() => {
+    try {
+      const result = assignDeliveries(deliveries, drivers, max);
+      DB.assignments = result;
+      showAssignResult(result);
+      if (!msgEl.innerHTML) {
+        msgEl.innerHTML = '<div class="alert alert-success">✓ Routes assigned successfully! <a href="index.html" style="color:#86efac">View on map →</a></div>';
+      }
+    } catch(err) {
+      msgEl.innerHTML = `<div class="alert alert-danger">Error: ${escHtml(err.message)}</div>`;
+    }
+    btn.disabled = false;
+    btn.innerHTML = '🗺️ Run Assignment';
+  }, 60);
+});
+
+function showAssignResult(assignments) {
+  const drivers = DB.drivers;
+  const types   = DB.boxTypes;
+  const total   = assignments.reduce((s,a) => s + a.deliveries.length, 0);
+  const el = document.getElementById('assign-result');
+
+  el.innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+      <span style="color:var(--text-muted);font-size:0.875rem">
+        ${total} deliveries distributed across ${drivers.length} drivers
+      </span>
+      <a href="index.html" class="btn btn-primary btn-sm">🗺️ View on Map →</a>
+    </div>
+    <div class="assign-grid">
+      ${assignments.map(a => {
+        const driver = drivers.find(d => d.id === a.driverId);
+        if (!driver) return '';
+        const color  = getDriverColor(drivers.indexOf(driver));
+        return `
+          <div class="driver-assignment-card" style="border-left-color:${color}">
+            <div class="dac-header">
+              <div class="dac-name" style="color:${color}">● ${escHtml(driver.name)}</div>
+              <div class="dac-count">${a.deliveries.length} stop${a.deliveries.length !== 1 ? 's' : ''}</div>
+            </div>
+            ${a.deliveries.length ? a.deliveries.map(d => {
+              const t = types.find(x => x.id === d.boxTypeId);
+              return `<div class="stop-row">
+                <div class="stop-num-badge" style="background:${color}">${d.stop}</div>
+                <div class="stop-info">
+                  <div class="stop-addr">${escHtml(d.address.split(',').slice(0,2).join(','))}</div>
+                  <div class="stop-type">${t
+                    ? `<span class="badge" style="background:${t.color}22;color:${t.color};font-size:0.68rem;padding:1px 7px">${escHtml(t.label)}</span>`
+                    : ''}
+                    ${d.notes ? `<span style="font-size:0.72rem;color:var(--text-muted)">📝 ${escHtml(d.notes)}</span>` : ''}
+                  </div>
+                </div>
+              </div>`;
+            }).join('') : '<p style="font-size:0.8rem;color:var(--text-muted)">No deliveries assigned</p>'}
+          </div>`;
+      }).join('')}
+    </div>`;
+}
+
+// ═══════════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════════
+setupAddressSearch();
+renderDashboard();
+</script>
+</body>
+</html>

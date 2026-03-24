@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DeliPlan — Route View</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+</head>
+<body>
+<div class="view-layout">
+
+  <!-- ═══ HEADER ═══ -->
+  <header class="view-header">
+    <div class="view-header-left">
+      <h1>📦 DeliPlan</h1>
+      <span class="subtitle">Route View</span>
+    </div>
+    <a href="admin.html" class="btn btn-secondary btn-sm">⚙️ Admin</a>
+  </header>
+
+  <!-- ═══ BODY ═══ -->
+  <div class="view-body">
+
+    <!-- Left panel: filters + stop list -->
+    <div class="view-panel">
+      <div class="driver-filters" id="driver-filters"></div>
+      <div class="stop-list" id="stop-list"></div>
+    </div>
+
+    <!-- Map -->
+    <div class="view-map">
+      <div id="map"></div>
+      <div class="no-data-overlay" id="no-data" style="display:none">
+        <div style="font-size:3.5rem">🗺️</div>
+        <p style="color:var(--text-muted);text-align:center">No routes assigned yet.<br/>Go to Admin to set up deliveries.</p>
+        <a href="admin.html" class="btn btn-primary" style="margin-top:8px">Go to Admin →</a>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="js/data.js"></script>
+<script>
+// ───────────────────────────────────────────────
+//  STATE
+// ───────────────────────────────────────────────
+let map;
+let activeMarkers  = [];
+let activePolylines = [];
+let selectedDriver = 'all'; // 'all' | driver.id
+
+// ───────────────────────────────────────────────
+//  MAP INIT
+// ───────────────────────────────────────────────
+function initMap() {
+  map = L.map('map', { zoomControl: true }).setView([32, 35], 7);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© <a href="https://openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    maxZoom: 19,
+  }).addTo(map);
+}
+
+// ───────────────────────────────────────────────
+//  CUSTOM NUMBERED MARKER
+// ───────────────────────────────────────────────
+function makeIcon(num, color) {
+  const size = 32;
+  const svg = `
+    <svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size+6}" viewBox="0 0 ${size} ${size+6}">
+      <circle cx="${size/2}" cy="${size/2}" r="${size/2 - 1}" fill="${color}" stroke="#fff" stroke-width="2"/>
+      <polygon points="${size/2 - 6},${size - 2} ${size/2 + 6},${size - 2} ${size/2},${size + 5}"
+               fill="${color}" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/>
+      <text x="${size/2}" y="${size/2 + 5}" text-anchor="middle"
+            font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#fff">${num}</text>
+    </svg>`;
+  return L.divIcon({
+    className: '',
+    html: `<div style="line-height:0">${svg}</div>`,
+    iconSize:   [size, size + 6],
+    iconAnchor: [size / 2, size + 6],
+    popupAnchor:[0, -(size + 6)],
+  });
+}
+
+// ───────────────────────────────────────────────
+//  CLEAR MAP LAYERS
+// ───────────────────────────────────────────────
+function clearLayers() {
+  activeMarkers.forEach(m  => map.removeLayer(m));
+  activePolylines.forEach(p => map.removeLayer(p));
+  activeMarkers   = [];
+  activePolylines = [];
+}
+
+// ───────────────────────────────────────────────
+//  RENDER MAP
+// ───────────────────────────────────────────────
+function renderMap(assignments, drivers, boxTypes) {
+  clearLayers();
+
+  const toShow = selectedDriver === 'all'
+    ? assignments
+    : assignments.filter(a => a.driverId === selectedDriver);
+
+  const bounds = [];
+
+  toShow.forEach(a => {
+    if (!a.deliveries.length) return;
+    const driver = drivers.find(d => d.id === a.driverId);
+    if (!driver) return;
+    const color = getDriverColor(drivers.indexOf(driver));
+
+    // Route line
+    const coords = a.deliveries.map(d => [+d.lat, +d.lng]);
+    const poly = L.polyline(coords, {
+      color, weight: 3.5, opacity: 0.75,
+      dashArray: '8,5',
+    }).addTo(map);
+    activePolylines.push(poly);
+
+    // Markers
+    a.deliveries.forEach(d => {
+      const lat = +d.lat, lng = +d.lng;
+      const t   = boxTypes.find(x => x.id === d.boxTypeId);
+
+      const popup = `
+        <div style="font-family:'Segoe UI',sans-serif;min-width:210px;font-size:13px">
+          <div style="font-weight:700;color:${color};margin-bottom:6px">
+            Stop ${d.stop} — ${escHtml(driver.name)}
+          </div>
+          <div style="color:#1e293b;margin-bottom:5px;line-height:1.4">
+            📍 ${escHtml(d.address)}
+          </div>
+          ${t ? `<span style="
+            background:${t.color}22;color:${t.color};
+            border:1px solid ${t.color}44;
+            padding:2px 8px;border-radius:999px;
+            font-size:11px;font-weight:600">${escHtml(t.label)}</span>` : ''}
+          ${d.notes ? `<div style="color:#64748b;font-size:11px;margin-top:6px">📝 ${escHtml(d.notes)}</div>` : ''}
+        </div>`;
+
+      const marker = L.marker([lat, lng], { icon: makeIcon(d.stop, color) })
+        .addTo(map)
+        .bindPopup(popup, { maxWidth: 280 });
+
+      marker._deliveryId = d.id;
+      activeMarkers.push(marker);
+      bounds.push([lat, lng]);
+    });
+  });
+
+  if (bounds.length) {
+    map.fitBounds(bounds, { padding: [50, 50], maxZoom: 14 });
+  }
+}
+
+// ───────────────────────────────────────────────
+//  RENDER STOP LIST
+// ───────────────────────────────────────────────
+function renderStopList(assignments, drivers, boxTypes) {
+  const el = document.getElementById('stop-list');
+
+  const toShow = selectedDriver === 'all'
+    ? assignments
+    : assignments.filter(a => a.driverId === selectedDriver);
+
+  const stops = toShow.flatMap(a => {
+    const driver = drivers.find(d => d.id === a.driverId);
+    if (!driver) return [];
+    const color = getDriverColor(drivers.indexOf(driver));
+    return a.deliveries.map(d => ({ ...d, driverName: driver.name, color }));
+  });
+
+  if (!stops.length) {
+    el.innerHTML = '<div class="empty-state" style="padding:32px"><p>No stops to display.</p></div>';
+    return;
+  }
+
+  el.innerHTML = stops.map(s => {
+    const t = boxTypes.find(x => x.id === s.boxTypeId);
+    const parts = s.address.split(',');
+    const addrMain = parts.slice(0, 2).join(',').trim();
+    const addrSub  = parts.slice(2).join(',').trim();
+    return `
+      <div class="stop-list-item" data-id="${s.id}" data-lat="${s.lat}" data-lng="${s.lng}">
+        <div class="sli-header">
+          <div class="sli-num" style="background:${s.color}">${s.stop}</div>
+          <div style="flex:1;min-width:0">
+            <div class="sli-addr">${escHtml(addrMain)}</div>
+            ${addrSub ? `<div class="sli-addr-sub">${escHtml(addrSub)}</div>` : ''}
+          </div>
+        </div>
+        <div class="sli-meta">
+          <span style="font-size:0.72rem;font-weight:600;color:${s.color}">${escHtml(s.driverName)}</span>
+          ${t ? `<span class="badge" style="background:${t.color}22;color:${t.color};border:1px solid ${t.color}44;font-size:0.68rem;padding:1px 7px">${escHtml(t.label)}</span>` : ''}
+          ${s.notes ? `<span style="font-size:0.7rem;color:var(--text-muted)">📝 ${escHtml(s.notes)}</span>` : ''}
+        </div>
+      </div>`;
+  }).join('');
+
+  // Click → pan map + open popup
+  el.querySelectorAll('.stop-list-item').forEach(item => {
+    item.addEventListener('click', () => {
+      el.querySelectorAll('.stop-list-item').forEach(i => i.classList.remove('active'));
+      item.classList.add('active');
+
+      const lat = +item.dataset.lat;
+      const lng = +item.dataset.lng;
+      const id  = item.dataset.id;
+
+      map.setView([lat, lng], 16, { animate: true });
+      const m = activeMarkers.find(mk => mk._deliveryId === id);
+      if (m) m.openPopup();
+    });
+  });
+}
+
+// ───────────────────────────────────────────────
+//  RENDER DRIVER FILTERS
+// ───────────────────────────────────────────────
+function renderFilters(assignments, drivers) {
+  const el = document.getElementById('driver-filters');
+
+  const allActive = selectedDriver === 'all';
+  let html = `<button class="filter-btn ${allActive ? 'active' : ''}" data-id="all"
+    style="${allActive ? 'background:#3b82f6;border-color:#3b82f6;color:#fff' : ''}">
+    All Drivers
+  </button>`;
+
+  drivers.forEach((driver, i) => {
+    const color   = getDriverColor(i);
+    const a       = assignments.find(x => x.driverId === driver.id);
+    const count   = a ? a.deliveries.length : 0;
+    const active  = selectedDriver === driver.id;
+    html += `<button class="filter-btn ${active ? 'active' : ''}" data-id="${driver.id}"
+      style="${active
+        ? `background:${color};border-color:${color};color:#fff`
+        : `border-color:${color};color:${color}`}">
+      ${escHtml(driver.name)}
+      <span style="opacity:0.75">(${count})</span>
+    </button>`;
+  });
+
+  el.innerHTML = html;
+
+  el.querySelectorAll('.filter-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      selectedDriver = btn.dataset.id;
+      render();
+    });
+  });
+}
+
+// ───────────────────────────────────────────────
+//  MAIN RENDER
+// ───────────────────────────────────────────────
+function render() {
+  const assignments = DB.assignments;
+  const drivers     = DB.drivers;
+  const boxTypes    = DB.boxTypes;
+  const noData      = document.getElementById('no-data');
+
+  if (!assignments || !assignments.length) {
+    noData.style.display = 'flex';
+    document.getElementById('driver-filters').innerHTML = '';
+    document.getElementById('stop-list').innerHTML = '';
+    clearLayers();
+    return;
+  }
+  noData.style.display = 'none';
+
+  renderFilters(assignments, drivers);
+  renderStopList(assignments, drivers, boxTypes);
+  renderMap(assignments, drivers, boxTypes);
+}
+
+// ───────────────────────────────────────────────
+//  INIT
+// ───────────────────────────────────────────────
+initMap();
+render();
+
+// Refresh if another tab updated data
+window.addEventListener('storage', e => {
+  if (e.key && e.key.startsWith('dp_')) render();
+});
+</script>
+</body>
+</html>
